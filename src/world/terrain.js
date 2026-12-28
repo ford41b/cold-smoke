@@ -57,7 +57,7 @@ export class TerrainView {
       const g = positionGeometry.xz, s = tile.z.div(32), p0 = tile.xy.add(g.mul(s)), y0 = tile.w;
       const d = length(vec3(p0.x, y0, p0.y).sub(cameraPosition)), R = tile.z.mul(kU).mul(2), mo = saturate(d.sub(R.mul(0.62)).div(R.mul(0.30)));
       const p = p0.sub(fract(g.mul(0.5)).mul(2).mul(s).mul(mo)), h = height(p, step(s, 0.75)).toVar();
-      If(s.lessThan(0.3), () => { h.addAssign(tracks.deform(p)); });
+      If(s.lessThan(0.3), () => { h.addAssign(tracks.deform(p, s)); });
       return vec3(p.x, h, p.y);
     })();
     m.positionNode = world; const wp = varying(world, 'vTerrain');

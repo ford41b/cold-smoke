@@ -1,7 +1,7 @@
 import { Vector3, Matrix4, Quaternion } from 'three/webgpu';
 const ex = (r, dt) => 1 - Math.exp(-r * dt), cl = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (a) => a - 6.28318530718 * Math.floor((a + Math.PI) / 6.28318530718);
 export class ChaseCam {
-  constructor(cam, mtn) { this.c = cam; this.m = mtn; this.p = new Vector3(); this.t = new Vector3(); this.head = 0; this.roll = 0; this.fov = 60; this.dist = 4; this.hgt = 1.5; this.mode = 'chase'; this.calm = false; this.shake = 0; this.ground = 0; this.lead = 0; this.q = new Quaternion(); this.air = 0; this.time = 0; }
+  constructor(cam, mtn) { this.c = cam; this.m = mtn; this.p = new Vector3(); this.t = new Vector3(); this.head = 0; this.roll = 0; this.fov = 60; this.dist = 4; this.hgt = 1.5; this.mode = 'chase'; this.calm = false; this.shake = 0; this.ground = 0; this.lead = 0; this.q = new Quaternion(); this.air = 0; this.time = 0; this.sl = 0; this.jolt = 0; }
   snap(s) { const h = s.speed > 1 ? Math.atan2(s.vx, s.vz) : s.psi; this.head = h; this.ground = s.fy; this.t.set(s.px, s.py, s.pz); this.roll = 0; this.lead = 0; this.dist = 3.9; this.first = true; this.air = 0; }
   kick(a) { this.jolt = Math.max(this.jolt || 0, a); }
   update(s, dt, port, pose) {

@@ -29,11 +29,11 @@ export class Tracks {
       m.colorNode = Fn(() => {
         if (!near) { const k = saturate(float(1).sub(ua.sub(prm.x).div(1.2))).mul(saturate(prm.x.mul(1.6))).mul(prm.y.mul(0.8).add(0.2)); return vec4(k, k, k, k); }
         const rag = texture(cloudTex, wv.mul(0.9)).b.sub(0.5).mul(0.07).add(texture(cloudTex, wv.mul(0.37)).b.sub(0.5).mul(0.13)).mul(prm.z.mul(1.5).add(0.25));
-        const x = ua.add(rag), hw = prm.x, in_ = float(1).sub(smoothstep(hw.mul(0.55), hw.mul(1.05), x));
+        const x = ua.add(rag), hw = prm.x, in_ = float(1).sub(smoothstep(hw.mul(0.55).sub(0.02), hw.mul(1.05).add(0.03), x));
         const lean = prm.w.mul(u.div(hw.add(0.05))).mul(0.45);                                 // deeper on the loaded edge
         const dep = in_.mul(prm.y).mul(saturate(lean.add(0.85)));
         const side = saturate(prm.w.mul(u.sign()).mul(-0.6).add(0.55));                       // snow is thrown to the outside
-        const mid = smoothstep(-0.06, 0.02, av).mul(smoothstep(-0.06, 0.02, ln.sub(av))); const berm = mid.mul(smoothstep(hw.mul(0.8), hw.mul(1.12), x).mul(exp(x.sub(hw.mul(1.05)).max(0).div(hw.mul(0.42).add(0.05)).negate().mul(1.6))).mul(prm.y).mul(side).mul(float(1).add(rag.mul(4))));
+        const ov = abs(u).mul(0.34).add(0.05), mid = smoothstep(ov.negate(), ov.mul(-0.4), av).mul(smoothstep(ov.negate(), ov.mul(-0.4), ln.sub(av))); const berm = mid.mul(smoothstep(hw.mul(0.8).sub(0.02), hw.mul(1.05).add(0.06), x).mul(exp(x.sub(hw.mul(1.05).add(0.03)).max(0).div(hw.mul(0.42).add(0.09)).negate().mul(1.6))).mul(prm.y).mul(side).mul(float(1).add(rag.mul(2.5))));
         return vec4(dep, saturate(berm), in_.mul(prm.z), 1);
       })();
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const s = new THREE.Scene(); s.add(mesh); return { g, a, b, max: cap, s, mesh };
@@ -46,13 +46,14 @@ export class Tracks {
   uvN(p) { const u = p.sub(this.org).div(WIN); return vec2(u.x, u.y); }
   tN(p) { return texture(this.rtN.texture, this.uvN(p)); }
   inside(p) { const e = abs(this.uvN(p).sub(0.5)); return float(1).sub(smoothstep(0.44, 0.495, max(e.x, e.y))); }
-  deform(p) { const t = this.tN(p).level(0), k = this.inside(p).mul(this.fill); return t.y.mul(0.15).sub(t.x.mul(0.30)).mul(k); }
+  /** Height change at a mesh vertex, prefiltered to the mesh spacing s so a thin crumbled edge cannot alias into teeth. */
+  deform(p, s) { const o = s.mul(0.55).add(0.02), f = (x, y) => { const t = this.tN(p.add(vec2(o.mul(x), o.mul(y)))).level(0); return t.y.mul(0.15).sub(t.x.mul(0.30)); }; return f(1, .4).add(f(-.4, 1)).add(f(-1, -.4)).add(f(.4, -1)).mul(0.25).mul(this.inside(p)).mul(this.fill); }
   sample(p, dist) {
     return Fn(() => { const e = 0.07, h = (o) => { const t = this.tN(p.add(o)); return t.y.mul(0.15).sub(t.x.mul(0.30)); }, c = this.tN(p), k = this.inside(p).mul(this.fill);
       const sx = h(vec2(e, 0)).sub(h(vec2(-e, 0))).div(2 * e), sz = h(vec2(0, e)).sub(h(vec2(0, -e))).div(2 * e);
       return vec4(sx.mul(k), sz.mul(k), c.x.mul(k), c.z.mul(k)); })();
   }
-  selfShadow(p, L, dist) { return Fn(() => { const h = (q) => { const t = this.tN(q); return t.y.mul(0.15).sub(t.x.mul(0.30)); }, h0 = h(p), l = max(length(L.xz), 0.05), dir = L.xz.div(l), tan = L.y.div(l), o = float(0).toVar(); for (const s of [0.09, 0.2, 0.38]) o.assign(max(o, smoothstep(0.0, 0.05, h(p.add(dir.mul(s))).sub(h0).sub(tan.mul(s))))); return o.mul(this.inside(p)).mul(this.fill).mul(0.85); })(); }
+  selfShadow(p, L, dist) { return Fn(() => { const h = (q) => { const t = this.tN(q); return t.y.mul(0.15).sub(t.x.mul(0.30)); }, h0 = h(p), l = max(length(L.xz), 0.05), dir = L.xz.div(l), tan = L.y.div(l), o = float(0).toVar(); for (const s of [0.07, 0.13, 0.20, 0.28, 0.37, 0.48]) o.assign(max(o, smoothstep(0.0, 0.035 + s * 0.13, h(p.add(dir.mul(s))).sub(h0).sub(tan.mul(s))))); return o.mul(this.inside(p)).mul(this.fill).mul(0.85); })(); }
   sampleFar(p) { return texture(this.rtF.texture, vec2(p.x.sub(MAP.ox).div(MAP.nx), p.y.div(MAP.nz))).r.mul(this.fill); }
 
   // ---- data --------------------------------------------------------------------
@@ -68,10 +69,10 @@ export class Tracks {
     const px = WIN / NEAR, ox = Math.floor((cx - WIN / 2) / px) * px, oz = Math.floor((cz - WIN / 2) / px) * px; this.org.value.set(ox, oz);
     let n = 0; const L = this.near, i0 = Math.max(0, Math.floor((ox - 2 - MAP.ox) / TILE)), i1 = Math.min(TX - 1, Math.floor((ox + WIN + 2 - MAP.ox) / TILE)), j0 = Math.max(0, Math.floor((oz - 2) / TILE)), j1 = Math.min(TZ - 1, Math.floor((oz + WIN + 2) / TILE)), inb = (a, o) => a[o] > ox - 3 && a[o] < ox + WIN + 3 && a[o + 1] > oz - 3 && a[o + 1] < oz + WIN + 3;
     for (let i = Math.min(this.show, this.liveN) - 1; i >= 0 && n < L.max; i--) if (inb(this.live, i * SEG)) this.put(L, n++, this.live, i * SEG);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const s of this.tiles[j * TX + i]) if (n < L.max && inb(this.buf, s * SEG)) this.put(L, n++, this.buf, s * SEG);
+    if (!this.hidden) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const s of this.tiles[j * TX + i]) if (n < L.max && inb(this.buf, s * SEG)) this.put(L, n++, this.buf, s * SEG);
     this.draw(r, L, n, this.rtN, true); this.nearCount = n;
     const F = this.far;
-    if (this.redrawFar) { this.redrawFar = false; let first = true, k = 0; const flush = () => { this.draw(r, F, k, this.rtF, first); first = false; k = 0; }; for (let i = 0; i < this.n; i++) { this.put(F, k++, this.buf, i * SEG); if (k === F.max) flush(); } for (let i = 0; i < this.liveN; i++) { this.put(F, k++, this.live, i * SEG); if (k === F.max) flush(); } flush(); this.pendingFar.length = 0; }
+    if (this.redrawFar) { this.redrawFar = false; let first = true, k = 0; const flush = () => { this.draw(r, F, k, this.rtF, first); first = false; k = 0; }; for (let i = 0; i < (this.hidden ? 0 : this.n); i++) { this.put(F, k++, this.buf, i * SEG); if (k === F.max) flush(); } for (let i = 0; i < this.liveN; i++) { this.put(F, k++, this.live, i * SEG); if (k === F.max) flush(); } flush(); this.pendingFar.length = 0; }
     else if (this.pendingFar.length >= SEG * 12) { const k = Math.min(F.max, this.pendingFar.length / SEG); for (let i = 0; i < k; i++) this.put(F, i, this.pendingFar, i * SEG); this.draw(r, F, k, this.rtF, false); this.pendingFar.length = 0; }
   }
 }

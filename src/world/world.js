@@ -52,7 +52,9 @@ export class World {
     })();
     const PP = THREE.RenderPipeline ?? THREE.PostProcessing; this.pipeline = new PP(this.renderer); this.pipeline.outputColorTransform = false; this.pipeline.outputNode = out;
   }
-  resize(w, h, dpr) { this.w = w; this.h = h; const d = Math.min(dpr, this.q.dpr) * this.scale; this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.pxH = h * d; }
+  resize(w, h, dpr, force) { if (this.keep && !force) { this.keep = [w, h, dpr]; return; } this.w = w; this.h = h; this.dpr = dpr; const d = force || Math.min(dpr, this.q.dpr) * this.scale; this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.pxH = h * d; }
+  /** Lock to a vertical 9:16 frame while an edit is being recorded. */
+  film(on) { if (on) { this.keep = [this.w, this.h, this.dpr]; this.canvas.classList.add('film'); this.resize(405, 720, 9, 1.7778); } else if (this.keep) { this.canvas.classList.remove('film'); const k = this.keep; this.keep = null; this.resize(...k); } }
   setPreset(id, over = {}) {
     const p = { ...PRESETS[id], ...over }; this.preset = id; setLighting(p); this.terrain.bakeShade(env.sunDir.value); this.trees.relight(); this.shadows.dirty = true; this.rocks.lastX = 1e9;
     env.windK.value = over.wind ?? (p.mist > 0.5 ? 0.9 : 0.35);
