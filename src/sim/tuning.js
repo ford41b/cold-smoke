@@ -137,11 +137,12 @@ export const TUNE = {
 
   // ---- wind-loaded slopes -------------------------------------------------
   slab: {
-    every: 0.30,        // share of runs on which a loaded slope can really go
-    build: 0.085,       // tension per second just crossing loaded snow
-    turn: 0.030,        // tension per m/s^2 of turning force, per second
+    every: 0.40,        // share of runs on which a loaded slope can really go
+    build: 0.28,        // tension per second just crossing loaded snow
+    turn: 0.105,        // tension per m/s^2 of turning force, per second
     hit: 0.045,         // tension per m/s of landing impact
     warn: 0.42,         // the first whumpf
+    speak: 1.8,         // the least time between that and a break
     grace: 1.5,         // seconds between the break and the slab moving
     vmax: 21.5,         // m/s, a straight-lined board is quicker
     life: 17,           // seconds before it runs out of energy

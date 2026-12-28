@@ -9,7 +9,7 @@ export class ChaseCam {
     const hw = sp > 1.5 ? Math.atan2(s.vx, s.vz) : s.mode === 2 ? this.head : s.psi; this.head += wrap(hw - this.head) * ex(s.mode === 2 ? 0.8 : 3.4 + v * 1.6, dt); this.head = wrap(this.head);
     const air = s.mode === 1 && s.airT > 0.12 ? cl((s.airPred || 0) / 1.6, 0, 1) : 0; this.air += (air - this.air) * ex(air > this.air ? 2.2 : 3.5, dt);
     const fovT = (port ? 63 : 50) + (calm ? 3 : v * 17 + this.air * 4); this.fov += (fovT - this.fov) * ex(2.6, dt);
-    const dT = (port ? 3.7 : 4.0) + v * 0.75 + this.air * 1.5 + (s.mode === 2 ? 1.6 : 0) + (s.sliding || 0) * 0.3; this.dist += (dT - this.dist) * ex(3, dt); const hT = 1.28 - v * 0.20 + this.air * 0.95 + (s.mode === 2 ? 0.9 : 0); this.hgt += (hT - this.hgt) * ex(3, dt);
+    const dT = (port ? 3.7 : 4.0) + v * 0.75 + this.air * 1.5 + (s.mode === 2 ? 1.6 : 0) + (s.sliding || 0) * 0.3 + (this.dread || 0) * 1.8; this.dist += (dT - this.dist) * ex(3, dt); const hT = 1.28 - v * 0.20 + this.air * 0.95 + (s.mode === 2 ? 0.9 : 0); this.hgt += (hT - this.hgt) * ex(3, dt);
     const leadT = cl(-(s.yawRate || 0) * 0.35, -0.55, 0.55) * (s.mode === 0 ? 1 : 0); this.lead += (leadT - this.lead) * ex(2.5, dt);
     const fx = Math.sin(this.head), fz = Math.cos(this.head), rx = -fz, rz = fx;
     // the body point it follows is smoothed vertically so bumps are felt, not suffered

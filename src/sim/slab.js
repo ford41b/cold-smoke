@@ -22,9 +22,9 @@ export class Slab {
     if (ph === IDLE) {
       if (r.tick % 6 === 0) { const sn = r.snow, w = r.mode === 0 ? sat((sn.powder + sn.crust * 0.8) * 1.2) * (1 - sat(sn.tracked * 1.5)) * sat(C.fresh * 1.3 + 0.12) * (1 - C.warm * 0.6) : 0, L = this.loaded(r.fx, r.fz) * w; a[3] = L; const cap = this.armed ? 1.5 : 0.86; if (L > 0.2) a[2] = Math.min(cap, a[2] + 6 * DT * L * (K.build + K.turn * Math.abs(r.alat))); else if (r.mode !== 1) a[2] = Math.max(0, a[2] - 6 * DT * 0.05); }
       for (const e of r.events) if (e.type === 'land' && e.tick === r.tick && e.airT > 0.5 && a[3] > 0) a[2] += K.hit * e.impact * a[3];
-      if (r.mode === 0 && r.speed > 5) { if (a[4] < 1 && a[2] > K.warn) { a[4] = 1; this.emit('whumpf', 0.6, r); } else if (a[4] < 2 && a[2] > 0.78) { a[4] = 2; this.emit('whumpf', 1, r); } }
+      if (r.mode === 0 && r.speed > 5) { if (a[4] < 1 && a[2] > K.warn) { a[4] = 1; a[7] = a[1]; this.emit('whumpf', 0.6, r); } else if (a[4] < 2 && a[2] > 0.78) { a[4] = 2; this.emit('whumpf', 1, r); } }
       if (a[4] > 0 && a[2] < 0.12) a[4] = 0;
-      if (this.armed && a[2] >= 1 && a[3] > 0.45 && r.mode === 0) this.release(r);
+      if (this.armed && a[4] > 0 && a[1] - a[7] > K.speak && a[2] >= 1 && a[3] > 0.32 && r.mode === 0) this.release(r);
     } else if (ph === CRACK) { if (a[1] > K.grace) { a[0] = SLIDE; a[1] = 0; this.emit('slide', 1, r); } }
     else if (ph === SLIDE) this.flow(r);
   }
