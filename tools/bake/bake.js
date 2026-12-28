@@ -31,7 +31,7 @@ function farBase(x, z) {
   const wx = x + 700 * fbm(x / 3000, z / 3000, 3, 91), wz = z + 700 * fbm(x / 3000 + 9, z / 3000, 3, 92);
   let r = 0, a = 1, n = 0, f = 1 / 3600; for (let i = 0; i < 7; i++) { const v = 1 - Math.abs(vnoise(wx * f + i * 7.3, wz * f, 40 + i)); r += a * v * v * (i ? 0.35 + 0.65 * sat(r / n * 1.3) : 1); n += a; a *= 0.47; f *= 2.07; }
   r /= n;
-  const valley = smooth(200, 2600, Math.abs(z - 4300 - 500 * Math.sin(x / 2300)));       // the long valley below
+  const valley = smooth(500, 4200, Math.abs(z - 4900 - 600 * Math.sin(x / 2300)));       // the long valley below
   const h = lerp(980, 1150 + 1750 * Math.pow(r, 1.5) * (0.75 + 0.5 * fbm(x / 6000, z / 6000, 2, 93)), valley) + 1150 * smooth(0.45, 0.9, r) * valley * 0.55;
   return h;
 }
@@ -205,7 +205,8 @@ say(`trees ${trees.length} rocks ${rocks.length}`);
 // ---- 7. far range, matched to the massif at its border ----------------------------------
 const far = new Float32Array(FN * FN);
 for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const x = FO + i * FC, z = FZ + j * FC; let h = farBase(x, z); const ex = Math.max(0, Math.abs(x) - 1024), ez = Math.max(0, z < 0 ? -z : z - 3072), d = Math.hypot(ex, ez); const cx = clamp(x, -1023, 1022), cz = clamp(z, 1, 3070), inside = H[idx(cx, cz)]; const drift = (z > 3072 ? -0.16 : -0.55) * Math.min(ez, 800) - 0.42 * Math.min(ex, 600); far[j * FN + i] = lerp(inside + drift + (h - 1500) * 0.10 * smooth(0, 500, d), h, smooth(120, 1500, d)); }
-{ const r = rng(5), W = FN, Hh = far; for (let n = 0; n < 90000; n++) { let x = 1 + r() * (W - 3), y = 1 + r() * (W - 3), dx = 0, dy = 0, v = 1, sed = 0; for (let k = 0; k < 40; k++) { const i = x | 0, j = y | 0, p = j * W + i, gx = Hh[p + 1] - Hh[p], gy = Hh[p + W] - Hh[p]; dx = dx * 0.2 - gx; dy = dy * 0.2 - gy; const l = Math.hypot(dx, dy); if (l < 1e-4) break; dx /= l; dy /= l; const nx = x + dx, ny = y + dy; if (nx < 1 || ny < 1 || nx > W - 3 || ny > W - 3) break; const wx = FO + x * FC, wz = FZ + y * FC; if (Math.abs(wx) < 1300 && wz > -300 && wz < 3400) break; const q = (ny | 0) * W + (nx | 0), dh = Hh[q] - Hh[p], cap = Math.max(-dh, 0.2) * v * 0.9; let e; if (dh > 0) { e = Math.min(dh, sed); } else if (sed > cap) e = (sed - cap) * 0.3; else e = -Math.min((cap - sed) * 0.18, -dh * 0.5); sed -= e; Hh[p] += e; v = Math.min(3, v * 0.95 + 0.1); x = nx; y = ny; } } }
+{ const r = rng(5), W = FN, Hh = far; for (let n = 0; n < 90000; n++) { let x = 1 + r() * (W - 3), y = 1 + r() * (W - 3), dx = 0, dy = 0, v = 1, sed = 0; for (let k = 0; k < 40; k++) { const i = x | 0, j = y | 0, p = j * W + i, gx = Hh[p + 1] - Hh[p], gy = Hh[p + W] - Hh[p]; dx = dx * 0.2 - gx; dy = dy * 0.2 - gy; const l = Math.hypot(dx, dy); if (l < 1e-4) break; dx /= l; dy /= l; const nx = x + dx, ny = y + dy; if (nx < 1 || ny < 1 || nx > W - 3 || ny > W - 3) break; const wx = FO + x * FC, wz = FZ + y * FC; if (Math.abs(wx) < 1300 && wz > -300 && wz < 3400) break; const q = (ny | 0) * W + (nx | 0), dh = Hh[q] - Hh[p], cap = Math.max(-dh, 0.2) * v * 0.9; let e; if (dh > 0) { e = Math.min(dh * 0.5, sed, 4); } else if (sed > cap) e = (sed - cap) * 0.3; else e = -Math.min((cap - sed) * 0.18, -dh * 0.5); sed -= e; Hh[p] += e; v = Math.min(3, v * 0.95 + 0.1); x = nx; y = ny; } } }
+{ const B = blur(far, FN, FN, 1, 1); for (let p = 0; p < far.length; p++) far[p] = lerp(far[p], B[p], 0.65); }
 say('far');
 
 // ---- 8. write ----------------------------------------------------------------------------
