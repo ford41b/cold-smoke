@@ -13,7 +13,7 @@ export class Audio {
     this.nb = { white: this.noise(3, 'white'), pink: this.noise(4, 'pink'), brown: this.noise(5, 'brown'), crackle: this.noise(3, 'crackle') };
     const G = (v = 0, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, F = (type, f, q, to) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; }; this.G = G; this.F = F;
     // master: gentle glue so a phone speaker never crackles
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; lim.attack.value = .004; lim.release.value = .18; this.out = G(.9); lim.connect(this.out); this.out.connect(c.destination); this.tap = c.createMediaStreamDestination ? c.createMediaStreamDestination() : null; if (this.tap) this.out.connect(this.tap);
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; lim.attack.value = .004; lim.release.value = .18; this.out = G(1.55); lim.connect(this.out); this.out.connect(c.destination); this.tap = c.createMediaStreamDestination ? c.createMediaStreamDestination() : null; if (this.tap) this.out.connect(this.tap);
     this.sfx = G(1, lim); this.world = F('lowpass', 19000, .4, this.sfx); this.music = G(0, lim);
     // the mountain answers: a short, dull, snowy reverb and a long one for music
     const ir = (s, k, lp) => { const n = Math.floor(s * c.sampleRate), b = c.createBuffer(2, n, c.sampleRate); for (let h = 0; h < 2; h++) { const d = b.getChannelData(h); let y = 0; for (let i = 0; i < n; i++) { const t = i / n; y += (R() * 2 - 1 - y) * (lp * (1 - t * .8)); d[i] = y * (1 - t) ** k; } } const v = c.createConvolver(); v.buffer = b; return v; };

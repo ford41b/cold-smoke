@@ -1,7 +1,7 @@
 // The ride itself: fixed-step physics, everything that reacts to it, and the states around it.
 import { Vector3 } from 'three/webgpu';
 import { Run, REWIND_S } from '../sim/run.js'; import { newCtrl } from '../sim/ctrl.js'; import { SPAWNS, SPOTS, ZONES } from '../sim/layout.js'; import { hash2 } from '../core/dmath.js';
-import { capture, ViewState, Tape, VSIZE } from './viewstate.js'; import { ChaseCam } from './camera.js'; import { Effects } from './effects.js'; import { trickName, weight } from './tricks.js'; import { GhostPlayer, encodeGhost } from './ghost.js'; import { Ribbon, Drawer, LineRun, nerve } from './line.js'; import { planEdit, Replay, recorder } from './replay.js'; import { dailyFor, scoreDaily, today } from './daily.js';
+import { capture, ViewState, Tape, VSIZE } from './viewstate.js'; import { ChaseCam } from './camera.js'; import { Effects } from './effects.js'; import { trickName, weight } from './tricks.js'; import { GhostPlayer, encodeGhost, decodeGhost } from './ghost.js'; import { Ribbon, Drawer, LineRun, nerve } from './line.js'; import { planEdit, Replay, recorder } from './replay.js'; import { dailyFor, scoreDaily, today } from './daily.js';
 import { Spray } from '../world/spray.js'; import { env } from '../world/env.js'; import { grade } from '../world/world.js'; import { RiderView } from '../rider/view.js';
 const record0 = (g) => { const r = !!g.size0; g.size0 = null; return r; };
 const H = 1 / 120, ex = (r, dt) => 1 - Math.exp(-r * dt), cl = (x, a, b) => Math.max(a, Math.min(b, x)), FIN = 2930;
@@ -109,7 +109,7 @@ export class Game {
     if (this.ghost) out.gap = s.t - this.ghost.g.meta.t; const full = this.run.first === 0;
     if (free && full) { const k = o.spawn, b = P.d.best[k]; if (!s.rewound && (!b || s.t < b.t)) { out.record = b ? b.t - s.t : 0; P.d.best[k] = { t: s.t, air: s.maxAir }; } out.prev = b; }
     const meta = { t: +s.t.toFixed(2), s: o.spawn, n: P.d.name || '', b: P.board, f: +s.flow.toFixed(2), ...(o.kind === 'daily' ? { d: o.daily.date } : {}), ...(this.S.goofy ? { g: 1 } : {}) }; this.edit = s.t > 12 ? planEdit(this.tape, this.run.log) : null; out.edit = !!this.edit; P.save(); this.last = out; this.ui.finish(out);
-    if (o.kind !== 'line' && full) { try { this.code = await encodeGhost(this.tape, meta); if (out.record !== undefined && !s.rewound) P.setBest(o.spawn, { ...(await import('./ghost.js').then((m) => m.decodeGhost(this.code))) }); } catch (e) { console.warn(e); this.code = null; } } else this.code = null; void clean;
+    if (o.kind !== 'line' && full) { try { this.code = await encodeGhost(this.tape, meta); if (out.record !== undefined && !s.rewound) P.setBest(o.spawn, await decodeGhost(this.code)); } catch (e) { console.warn(e); this.code = null; } } else this.code = null; void clean;
   }
   // ---- the edit -------------------------------------------------------------------------
   watch(record) { if (!this.edit) return; this.mode = 'replay'; this.replay = new Replay(this, this.edit); this.rec = null; this.gv.mesh.visible = false; this.ribbon.mesh.visible = false; this.audio.pause(false); if (record) { this.size0 = [this.W.w, this.W.h]; this.W.film?.(true); this.rec = recorder(this.W.canvas, this.audio); } this.ui.replay(!!this.rec, this.edit);
