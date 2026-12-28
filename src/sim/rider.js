@@ -577,9 +577,9 @@ export class Rider {
       if (this.slip > 0.3 && !this.sliding) f -= DT * 0.55 * this.slip; else if (this.sliding > 0.4) f -= DT * 0.22;
       if (this.speed < 5) f -= DT * 0.12;
       f -= DT * 0.012;
-      if (this.mode === GROUND && this.grip > 0.8 && Math.abs(this.alat) > 3) f += DT * 0.020;
+      if (this.mode === GROUND && this.grip > 0.8 && Math.abs(this.alat) > 3) f += DT * 0.034;
       for (let i = 0; i < this.events.length; i++) { const e = this.events[i]; if (e.tick !== this.tick) continue;
-        if (e.type === 'carve') f += 0.085 * e.a * e.b; else if (e.type === 'land' && e.airT > 0.5) f += (e.quality - 0.35) * 0.12 * Math.min(2, e.airT) + (e.spin + e.flips * 360) / 360 * 0.05 * e.quality;
+        if (e.type === 'carve') f += 0.14 * e.a * e.b; else if (e.type === 'land' && e.airT > 0.5) f += (e.quality - 0.35) * 0.12 * Math.min(2, e.airT) + (e.spin + e.flips * 360) / 360 * 0.05 * e.quality;
         else if (e.type === 'nearMiss') f += 0.012; else if (e.type === 'bump' || e.type === 'catchSave') f -= 0.2; }
     }
     this.flow = sat(f);
