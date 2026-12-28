@@ -210,6 +210,10 @@ export class Rider {
         const down = datan2(-s.gx, -s.gz), e = wrapPi(down - this.psi), sl = Math.sqrt(s.gx * s.gx + s.gz * s.gz);
         wT += clamp(e, -1, 1) * 1.7 * slow * sat(sl * 6);
       }
+      if (vt < 1.6) { // stalled facing uphill: hop the nose round, whatever the thumb says
+        const e = wrapPi(datan2(-s.gx, -s.gz) - this.psi), sl = Math.sqrt(s.gx * s.gx + s.gz * s.gz);
+        if (Math.abs(e) > 1.45) wT = clamp(e, -1, 1) * 2.4 * (1 - vt / 1.6) * sat(sl * 6) + wT * vt / 1.6;
+      }
     }
     const follow = lerp(C.yawSkid, C.yawFollow, this.grip) * lerp(0.35, 1, sat(an / g * 1.4));
     this.yawRate += (wT - this.yawRate) * ease(c.slide ? 16 : follow, DT);
@@ -230,7 +234,7 @@ export class Rider {
     let az = nz * an + this.rz * alat - (this.vz - nz * vn) * iv * drag;
 
     // nearly stopped with a thumb down: scoot, so flats never strand anyone
-    if (vt < 3 && c.hold && !c.slide && this.load < 0.5) { const p = T.scoot * (1 - vt / 3); ax += this.tx * p; ay += this.ty * p; az += this.tz * p; }
+    if (vt < 3 && c.hold && !c.slide && this.load < 0.5) { const p = T.scoot * (1 - vt / 3) * (1 - sat(this.ty * 5)); ax += this.tx * p; ay += this.ty * p; az += this.tz * p; }
 
     // pumping: standing up against extra weight turns into speed
     const rise = this.prevLoad === undefined ? 0 : (this.prevLoad - this.load) / DT; this.prevLoad = this.load;
