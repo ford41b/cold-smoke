@@ -11,7 +11,9 @@ export class Input {
   /** Finger travel, in CSS px, that means full lean. */
   get R() { return cl(Math.min(innerWidth, innerHeight) * 0.235, 64, 120) / this.S.sens; }
   start(e) {
-    if (!this.enabled) return; const now = e.timeStamp || performance.now(); if (e.cancelable !== false) e.preventDefault(); this.onTouch?.(); for (const t of e.changedTouches) {
+    if (!this.enabled) return; const now = e.timeStamp || performance.now(); if (e.cancelable !== false) e.preventDefault(); this.onTouch?.();
+    if (e.touches) { const live = new Set([...e.touches].map((t) => t.identifier)); if (this.id !== null && !live.has(this.id)) this.release(); if (this.second !== null && !live.has(this.second)) { if (this.arm) this.onScrub('end'); this.second = null; this.arm = false; } } // a lost touch end must not jam the controls
+    for (const t of e.changedTouches) {
       if (this.id === null) { this.id = t.identifier; this.x = this.ox = t.clientX; this.y = this.oy = t.clientY; this.vx = this.vy = 0; this.pt = now; this.downT = this.pt; this.slide = 0; this.airX = null; this.fresh = true; }
       else if (this.second === null && this.onScrub) { this.second = t.identifier; this.sx = t.clientX; this.t2 = now; this.scrub = 0; this.arm = false; }
     }
@@ -20,7 +22,7 @@ export class Input {
     if (!this.enabled) return; if (e.cancelable !== false) e.preventDefault(); for (const t of e.changedTouches) {
       if (t.identifier === this.second) { const d = this.sx - t.clientX; if (!this.arm && d > 26) { this.arm = true; this.onScrub('start'); } if (this.arm) this.onScrub('move', (d - 26) / innerWidth); continue; }
       if (t.identifier !== this.id) continue; if (this.gesture === 'crash') { const d = this.ox - t.clientX; if (!this.arm1 && d > 18) { this.arm1 = true; this.onScrub('start'); } if (this.arm1) this.onScrub('move', (d - 18) / innerWidth); continue; }
-      const n = e.timeStamp || performance.now(), dt = Math.max(4, n - this.pt) / 1000, dx = t.clientX - this.x, dy = t.clientY - this.y; this.pt = n; const k = Math.min(1, dt * 38); this.vx += (dx / dt - this.vx) * k; this.vy += (dy / dt - this.vy) * k; this.x = t.clientX; this.y = t.clientY; const R = this.R;
+      const n = e.timeStamp || performance.now(), dt = Math.min(34, Math.max(4, n - this.pt)) / 1000 /* a resting finger sends nothing, so the gap is not travel time */, dx = t.clientX - this.x, dy = t.clientY - this.y; this.pt = n; const k = Math.min(1, dt * 38); this.vx += (dx / dt - this.vx) * k; this.vy += (dy / dt - this.vy) * k; this.x = t.clientX; this.y = t.clientY; const R = this.R;
       // the origin trails a finger that goes past full lean, so coming back is instant
       const lx = this.slide ? R * 2.1 : R * 1.5; if (this.x - this.ox > lx) this.ox = this.x - lx; if (this.ox - this.x > lx) this.ox = this.x + lx; const ly = R * 1.15; if (this.y - this.oy > ly) this.oy = this.y - ly; if (this.oy - this.y > R * 0.7) this.oy = this.y + R * 0.7;
       const fast = R * 7.5; if (this.vy < -fast && this.oy + R * 0.9 > this.y && Math.abs(this.vy) > Math.abs(this.vx) * 1.15 && !this.popped) { this.pop = cl(0.45 + (-this.vy / fast - 1) * 0.5, 0.45, 1); this.popped = true; this.oy = this.y; this.used.pop++; }

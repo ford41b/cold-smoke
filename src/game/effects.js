@@ -2,11 +2,12 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, positionGeometry, normalGeometry, vec3, vec4, saturate, dot, normalize, cos, sin, float } from 'three/tsl';
 import { env, ambient, air } from '../world/env.js';
+import { ball } from '../world/props.js';
 const R = Math.random;
 export class Effects {
   constructor(game) {
-    this.g = game; this.lx = []; this.max = 420; const src = new THREE.IcosahedronGeometry(1, 1), p = src.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.22 * Math.sin(x * 5 + y * 3) * Math.sin(z * 4 + 1); p.setXYZ(i, x * k, y * k * 0.8, z * k); } src.computeVertexNormals();
-    const geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', p); geo.setAttribute('normal', src.attributes.normal); this.a = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('ia', this.a); geo.setAttribute('ib', this.b); geo.instanceCount = 0; this.geo = geo;
+    this.g = game; this.lx = []; this.max = 420; const src = ball(1), p = src.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.22 * Math.sin(x * 5 + y * 3) * Math.sin(z * 4 + 1); p.setXYZ(i, x * k, y * k * 0.8, z * k); } src.computeVertexNormals();
+    const geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', p); geo.setAttribute('normal', src.attributes.normal); geo.setIndex(src.index); this.a = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('ia', this.a); geo.setAttribute('ib', this.b); geo.instanceCount = 0; this.geo = geo;
     const m = new THREE.MeshBasicNodeMaterial(), ia = attribute('ia', 'vec4'), ib = attribute('ib', 'vec4'), rot = (v) => { const c = cos(ib.x), s = sin(ib.x), c2 = cos(ib.y), s2 = sin(ib.y), q = vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c))); return vec3(q.x.mul(c2).add(q.z.mul(s2)), q.y, q.z.mul(c2).sub(q.x.mul(s2))); }, pos = rot(positionGeometry.mul(ia.w)).add(ia.xyz); m.positionNode = pos; const wp = varying(pos), n = varying(rot(normalGeometry)); m.colorNode = Fn(() => { const N = normalize(n); return vec4(air(vec3(0.88, 0.9, 0.93).mul(env.sunCol.mul(saturate(dot(N, env.sunDir).add(0.10).div(1.10))).mul(0.82).div(Math.PI).add(ambient(N).mul(saturate(N.y.mul(0.4).add(0.6))))), wp), 1); })();
     this.mesh = new THREE.Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.chunks = Array.from({ length: this.max }, () => ({ on: 0, node: 0, o: 0, l: 0, s: 1, r: 0, w: 0, h: 0 })); this.nd = {};
   }

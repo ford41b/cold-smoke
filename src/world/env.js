@@ -24,8 +24,8 @@ export function loadTex(t, url, srgb = false, aniso = 4) {
 export const PRESETS = {
   //          azimuth from +z toward +x, elevation, haze ...
   dawn:   { name: 'Sunrise',    az: 38,  el: 9,   turb: 1.25, haze: 1.15, cov: 0.30, exp: 1.05, mist: 0.0, spark: 1.0 },
-  day:    { name: 'Bluebird',   az: 62,  el: 41,  turb: 0.45, haze: 0.75, cov: 0.12, exp: 1.12, mist: 0.0, spark: 1.0 },
-  golden: { name: 'Golden Hour', az: -52, el: 11, turb: 1.7,  haze: 1.45, cov: 0.42, exp: 1.0, mist: 0.0, spark: 1.0 },
+  day:    { name: 'Bluebird',   az: 66,  el: 31,  turb: 0.45, haze: 0.8, cov: 0.12, exp: 0.90, wb: 0.10, mist: 0.0, spark: 1.0 },
+  golden: { name: 'Golden Hour', az: -52, el: 9, turb: 1.7,  haze: 1.2, cov: 0.42, exp: 0.78, mist: 0.0, spark: 1.0 },
   storm:  { name: 'Storm',      az: 30,  el: 22,  turb: 3.0,  haze: 6.0,  cov: 1.0,  exp: 0.85, mist: 1.0, spark: 0.15 },
   dawnstorm: { name: 'Dawn Storm', az: 34, el: 8, turb: 2.6,  haze: 4.0,  cov: 0.86, exp: 0.95, mist: 0.62, spark: 0.4 },
   night:  { name: 'Full Moon',  az: 48,  el: 34,  turb: 0.6,  haze: 0.9,  cov: 0.18, exp: 1.0, mist: 0.0, spark: 0.8, night: 1 },
