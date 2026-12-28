@@ -103,7 +103,7 @@ export class Rider {
     if (this.mode === GROUND) this.stepGround(c);
     else if (this.mode === AIR) this.stepAir(c);
     else if (this.mode === GRIND) this.stepGrind(c);
-    else this.stepCrash();
+    else this.stepCrash(c);
     if (this.mode !== CRASH) this.obstacles();
     this.speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz);
     if (this.speed > this.topSpeed) this.topSpeed = this.speed;
@@ -171,14 +171,15 @@ export class Rider {
     const Rmin = C.sidecut * B.sidecut * Math.max(0.35, dcos(ae));
     const v2 = vt * vt;
     if (vt > 0.5) { const m = v2 / (Rmin * lerp(2.2, 1, smooth(0.1, 0.7, ae))); if (dem > m) dem = m; }
+    const loadF = dpow(Math.max(0, an) / g, C.loadPow);
+    const flat = C.flatHold + (1 - C.flatHold) * smooth(0.02, C.fullHold, ae);
+    const cap = g * S.hold * flat * loadF;
+    if (this.assist && !c.slide) { const lim = cap * lerp(C.assistHold, C.assistOver, smooth(0.90, 1, as)); if (dem > lim) dem = lim; } // full lean at speed rides the limit instead of blowing through it
     let wT = vt > 0.5 ? -es * dem / vt : 0;
     const slow = 1 - smooth(1.2, 4.5, vt);
     if (slow > 0) wT = lerp(wT, -st * C.pivot, slow);
 
     // ---- grip ------------------------------------------------------------
-    const loadF = dpow(Math.max(0, an) / g, C.loadPow);
-    const flat = C.flatHold + (1 - C.flatHold) * smooth(0.02, C.fullHold, ae);
-    const cap = g * S.hold * flat * loadF;
     const capSkid = g * S.skid * (0.45 + 0.55 * smooth(0, 0.35, ae)) * loadF;
     const need = -vs / C.slipTau;
     const aneed = Math.abs(need);
@@ -227,6 +228,9 @@ export class Rider {
     let ax = -g * 0 + nx * an + this.rx * alat - (this.vx - nx * vn) * iv * drag;
     let ay = -g + ny * an + this.ry * alat - (this.vy - ny * vn) * iv * drag;
     let az = nz * an + this.rz * alat - (this.vz - nz * vn) * iv * drag;
+
+    // nearly stopped with a thumb down: scoot, so flats never strand anyone
+    if (vt < 3 && c.hold && !c.slide && this.load < 0.5) { const p = T.scoot * (1 - vt / 3); ax += this.tx * p; ay += this.ty * p; az += this.tz * p; }
 
     // pumping: standing up against extra weight turns into speed
     const rise = this.prevLoad === undefined ? 0 : (this.prevLoad - this.load) / DT; this.prevLoad = this.load;
@@ -528,7 +532,13 @@ export class Rider {
     this.Lx = this.vz * 1.1; this.Lz = -this.vx * 1.1; this.Ly = this.yawRate + (this.spin > 0 ? 1.5 : -1.5);
     this.events.push({ type: 'crash', why, a: force, x: this.px, y: this.py, z: this.pz, tick: this.tick });
   }
-  stepCrash() {
+  /** Back on your feet where you lie. */
+  recover() {
+    const s = this.terrain.sample(this.px, this.pz, this._s), l = Math.sqrt(s.gx * s.gx + s.gz * s.gz), psi = l > 0.03 ? datan2(-s.gx, -s.gz) : this.psi, keep = [this.tick, this.dist, this.topSpeed, this.switched];
+    this.reset(this.px, this.pz, psi, 1.2); [this.tick, this.dist, this.topSpeed, this.switched] = keep; this.graceT = 1.2; this.emit('recover');
+  }
+  stepCrash(c) {
+    if (this.offT && c && c.pop > 0) return this.recover();
     const g = T.g, K = T.crash; this.crashT += DT;
     this.vy -= g * DT; this.px += this.vx * DT; this.py += this.vy * DT; this.pz += this.vz * DT;
     const s = this.terrain.sample(this.px, this.pz, this._s), il = 1 / Math.sqrt(1 + s.gx * s.gx + s.gz * s.gz);

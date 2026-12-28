@@ -1,7 +1,7 @@
 // The mountain on the GPU: one instanced grid patch, distance-based detail down to
 // 6 cm under the board, and the snow shader.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, varying, texture, textureLoad, ivec2, vec2, vec3, vec4, float, int, uniform, If, mix, floor, fract, saturate, smoothstep, max, min, abs, dot, normalize, length, sqrt, exp, exp2, log2, pow, cameraPosition, positionLocal, sin, cos, clamp, reflect, step, Discard } from 'three/tsl';
+import { Fn, attribute, varying, texture, textureLoad, ivec2, vec2, vec3, vec4, float, int, uniform, If, mix, floor, fract, saturate, smoothstep, max, min, abs, dot, normalize, length, sqrt, exp, exp2, log2, pow, cameraPosition, positionGeometry, sin, cos, clamp, reflect, step, Discard } from 'three/tsl';
 import { env, ambient, air, cloudShade, cloudTex, skyAt, lamp, hash21, loadTex, hg } from './env.js';
 import { MAP } from '../sim/layout.js';
 
@@ -54,7 +54,7 @@ export class TerrainView {
     });
     const tile = attribute('tile', 'vec4');
     const world = Fn(() => {
-      const g = positionLocal.xz, s = tile.z.div(32), p0 = tile.xy.add(g.mul(s)), y0 = tile.w;
+      const g = positionGeometry.xz, s = tile.z.div(32), p0 = tile.xy.add(g.mul(s)), y0 = tile.w;
       const d = length(vec3(p0.x, y0, p0.y).sub(cameraPosition)), R = tile.z.mul(kU).mul(2), mo = saturate(d.sub(R.mul(0.62)).div(R.mul(0.30)));
       const p = p0.sub(fract(g.mul(0.5)).mul(2).mul(s).mul(mo)), h = height(p, step(s, 0.75)).toVar();
       If(s.lessThan(0.3), () => { h.addAssign(tracks.deform(p)); });
@@ -193,16 +193,17 @@ export function farMesh(mtn) {
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const x = F.ox + i * S * F.cell, z = F.oz + j * S * F.cell, p = (j * m + i) * 3; pos[p] = x; pos[p + 1] = h[j * S * n + i * S] - (x > -1090 && x < 1090 && z > -66 && z < 3138 ? 24 : 0); pos[p + 2] = z; }
   for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) { const a = j * m + i, x = F.ox + i * 64, z = F.oz + j * 64; if (inside(x, z) && inside(x + 64, z + 64)) continue; idx.push(a, a + m, a + 1, a + 1, a + m, a + m + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-  const mat = new THREE.MeshBasicNodeMaterial(), wp = varying(positionLocal, 'vFar');
+  const mat = new THREE.MeshBasicNodeMaterial(), wp = varying(positionGeometry, 'vFar');
   mat.colorNode = Fn(() => {
     const uv = wp.xz.sub(vec2(F.ox, F.oz)).div(F.cell).add(0.5).div(n), nm = texture(t, uv), d1 = texture(tex.windy, wp.xz.mul(1 / 900)), d2 = texture(tex.windy, wp.zx.mul(1 / 260)), d3 = texture(tex.rockN, wp.xz.mul(1 / 420));
     const nxz = nm.rg.mul(2).sub(1.0039), ny = sqrt(max(0.05, float(1).sub(dot(nxz, nxz)))), sl = float(1).sub(ny);
-    const k = smoothstep(0.02, 0.3, sl).mul(0.88).add(0.04), N1 = normalize(vec3(nxz.x, ny, nxz.y).add(vec3(d1.r.sub(0.5).add(d3.r.sub(0.5)), 0, d1.g.sub(0.5).add(d3.g.sub(0.5))).mul(k)).add(vec3(d2.r.sub(0.5), 0, d2.g.sub(0.5)).mul(k.mul(0.7))));
+    const k = smoothstep(0.03, 0.3, sl).mul(0.90), N1 = normalize(vec3(nxz.x, ny, nxz.y).add(vec3(d1.r.sub(0.5).add(d3.r.sub(0.5)), 0, d1.g.sub(0.5).add(d3.g.sub(0.5))).mul(k)).add(vec3(d2.r.sub(0.5), 0, d2.g.sub(0.5)).mul(k.mul(0.7))));
     const L = env.sunDir, dif = saturate(dot(N1, L).add(0.1).div(1.1)).mul(smoothstep(-0.1, 0.15, dot(vec3(nxz.x, ny, nxz.y), L))), vis = cloudShade(wp);
     const light = env.sunCol.mul(dif).mul(vis).div(Math.PI).add(ambient(N1).mul(nm.a));
     const rock = smoothstep(0.24, 0.40, sl.add(d2.b.sub(0.5).mul(0.55)).add(d1.b.sub(0.5).mul(0.3)));
-    const wood = float(1).sub(smoothstep(1600, 2000, wp.y.add(d1.b.sub(0.5).mul(420)))).mul(smoothstep(0.30, 0.62, d2.b.mul(0.35).add(d1.b.mul(0.65)).add(0.05))).mul(smoothstep(0.55, 0.30, sl));
-    const alb = mix(mix(vec3(0.88, 0.90, 0.93), texture(tex.rock, wp.xz.mul(1 / 170)).rgb.mul(1.2), rock), vec3(0.055, 0.075, 0.075).mul(d3.b.mul(0.8).add(0.5)), wood.mul(0.86));
+    const c1 = texture(cloudTex, wp.xz.mul(1 / 6100)), c2 = texture(cloudTex, vec2(wp.x.mul(0.8).sub(wp.z.mul(0.6)), wp.x.mul(0.6).add(wp.z.mul(0.8))).mul(1 / 1450)), patchy = c1.r.mul(0.55).add(c2.b.mul(0.45));
+    const wood = float(1).sub(smoothstep(1560, 1980, wp.y.add(c2.r.sub(0.5).mul(500)))).mul(smoothstep(0.40, 0.50, patchy)).mul(smoothstep(0.55, 0.30, sl));
+    const alb = mix(mix(vec3(0.88, 0.90, 0.93), texture(tex.rock, wp.xz.mul(1 / 170)).rgb.mul(1.2), rock), vec3(0.050, 0.068, 0.070).mul(d3.b.mul(0.5).add(0.7)), wood.mul(0.90));
     return vec4(air(alb.mul(light), wp), 1);
   })();
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh;

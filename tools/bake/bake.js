@@ -161,6 +161,14 @@ say('features');
   each(LODGE.x - 10, LODGE.x + 10, LODGE.z - 16, LODGE.z + 16, (x, z, p) => { keep[p] = 1; }); each(CABIN.x - 6, CABIN.x + 6, CABIN.z - 8, CABIN.z + 8, (x, z, p) => { keep[p] = 1; }); each(KICKER.x - 10, KICKER.x + 10, KICKER.z - 4, KICKER.z + 4, (x, z, p) => { keep[p] = 1; });
   for (let p = NX; p < N - NX; p++) if (rockM[p] < 0.5) H[p] = lerp(H[p], B[p], keep[p] ? 0.3 : 0.85); }
 for (let p = NX + 1; p < N - NX - 1; p++) { const s = slopeOf(H, p); if (s < 0.8) rockM[p] *= smooth(0.45, 0.8, s); }
+{ // nowhere to get stuck: fill every closed hollow until it drains downhill (priority flood)
+  const F = new Float32Array(N).fill(1e9), heapV = new Float32Array(N), heapP = new Int32Array(N); let hn = 0;
+  const push = (v, p) => { let i = hn++; while (i) { const q = (i - 1) >> 1; if (heapV[q] <= v) break; heapV[i] = heapV[q]; heapP[i] = heapP[q]; i = q; } heapV[i] = v; heapP[i] = p; };
+  const popMin = () => { const p = heapP[0], v = heapV[--hn], l = heapP[hn]; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= hn) break; if (c + 1 < hn && heapV[c + 1] < heapV[c]) c++; if (heapV[c] >= v) break; heapV[i] = heapV[c]; heapP[i] = heapP[c]; i = c; } heapV[i] = v; heapP[i] = l; return p; };
+  for (let i = 0; i < NX; i++) { const p = (NZ - 1) * NX + i; F[p] = H[p]; push(F[p], p); }
+  while (hn) { const p = popMin(), x = p % NX, z = (p / NX) | 0; for (const [dx, dz, e] of [[1, 0, .045], [-1, 0, .045], [0, 1, .045], [0, -1, .045], [1, 1, .064], [1, -1, .064], [-1, 1, .064], [-1, -1, .064]]) { const a = x + dx, b = z + dz; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; const q = b * NX + a; if (F[q] < 1e8) continue; F[q] = Math.max(H[q], F[p] + e); push(F[q], q); } }
+  const add = new Float32Array(N); let n = 0, mx = 0; for (let p = 0; p < N; p++) { const d = F[p] - H[p]; if (d > 0.35 && p > NX * 130) { add[p] = d - 0.15; n++; mx = Math.max(mx, d); } }
+  const A = blur(add, NX, NZ, 1, 1); for (let p = 0; p < N; p++) { H[p] += Math.max(A[p], add[p] * 0.9); if (add[p] > 0.5) rockM[p] *= 0.3; } say(`drained ${n} m2, deepest ${mx.toFixed(1)} m`); }
 
 // ---- 5. snow types at 4 m: powder depth, groomed, crust, ice -------------------------
 const snow = new Uint8Array(EN * EM * 4), hf = new HeightField(H, NX, NZ, 1, MAP.ox, 0);

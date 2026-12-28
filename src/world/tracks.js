@@ -3,7 +3,7 @@
 // top-down relief map that displaces and shades the snow; far away they accumulate
 // into one map of the whole mountain.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, varying, texture, vec2, vec3, vec4, float, uniform, positionLocal, mix, saturate, smoothstep, abs, max, min, length, pow, sin, fract, exp } from 'three/tsl';
+import { Fn, attribute, varying, texture, vec2, vec3, vec4, float, uniform, positionGeometry, mix, saturate, smoothstep, abs, max, min, length, pow, sin, fract, exp } from 'three/tsl';
 import { hash21, cloudTex } from './env.js';
 import { MAP } from '../sim/layout.js';
 
@@ -22,24 +22,24 @@ export class Tracks {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('sa', a); g.setAttribute('sb', b); g.instanceCount = 0;
       const m = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }); m.blending = THREE.CustomBlending; m.blendEquation = THREE.MaxEquation; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor; m.blendEquationAlpha = THREE.MaxEquation; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneFactor;
       const sa = attribute('sa', 'vec4'), sb = attribute('sb', 'vec4'), d = sa.zw.sub(sa.xy), len = max(length(d), 0.001), t = d.div(len), n = vec2(t.y, t.x.negate());
-      const pad = near ? sb.x.mul(2.3).add(0.12) : max(sb.x.mul(1.4), 1.3), q = positionLocal, w = mix(sa.xy.sub(t.mul(0.08)), sa.zw.add(t.mul(0.08)), q.y).add(n.mul(q.x.mul(pad)));
+      const pad = near ? sb.x.mul(2.3).add(0.12) : max(sb.x.mul(1.4), 1.3), q = positionGeometry, along = mix(pad.negate(), len.add(pad), q.y), w = sa.xy.add(t.mul(along)).add(n.mul(q.x.mul(pad)));
       const ox = near ? this.org.x : float(MAP.ox), oz = near ? this.org.y : float(0), sx = near ? WIN : MAP.nx, sz = near ? WIN : MAP.nz;
       m.positionNode = vec3(w.x.sub(ox).div(sx).mul(2).sub(1), float(1).sub(w.y.sub(oz).div(sz).mul(2)), 0);
-      const wv = varying(w), u = varying(q.x.mul(pad)), prm = varying(sb);
+      const wv = varying(w), u = varying(q.x.mul(pad)), prm = varying(sb), av = varying(along), ln = varying(len), ua = length(vec2(u, max(max(av.negate(), av.sub(ln)), 0)));
       m.colorNode = Fn(() => {
-        if (!near) { const k = saturate(float(1).sub(abs(u).sub(prm.x).div(1.2))).mul(saturate(prm.x.mul(1.6))).mul(prm.y.mul(0.8).add(0.2)); return vec4(k, k, k, k); }
-        const rag = hash21(wv.mul(9).floor()).sub(0.5).mul(0.05).add(texture(cloudTex, wv.mul(0.37)).b.sub(0.5).mul(0.16)).mul(prm.z.mul(1.4).add(0.35));
-        const x = abs(u).add(rag), hw = prm.x, in_ = float(1).sub(smoothstep(hw.mul(0.55), hw.mul(1.05), x));
+        if (!near) { const k = saturate(float(1).sub(ua.sub(prm.x).div(1.2))).mul(saturate(prm.x.mul(1.6))).mul(prm.y.mul(0.8).add(0.2)); return vec4(k, k, k, k); }
+        const rag = texture(cloudTex, wv.mul(0.9)).b.sub(0.5).mul(0.07).add(texture(cloudTex, wv.mul(0.37)).b.sub(0.5).mul(0.13)).mul(prm.z.mul(1.5).add(0.25));
+        const x = ua.add(rag), hw = prm.x, in_ = float(1).sub(smoothstep(hw.mul(0.55), hw.mul(1.05), x));
         const lean = prm.w.mul(u.div(hw.add(0.05))).mul(0.45);                                 // deeper on the loaded edge
         const dep = in_.mul(prm.y).mul(saturate(lean.add(0.85)));
         const side = saturate(prm.w.mul(u.sign()).mul(-0.6).add(0.55));                       // snow is thrown to the outside
-        const berm = smoothstep(hw.mul(0.8), hw.mul(1.12), x).mul(exp(x.sub(hw.mul(1.05)).max(0).div(hw.mul(0.42).add(0.05)).negate().mul(1.6))).mul(prm.y).mul(side).mul(float(1).add(rag.mul(4)));
+        const mid = smoothstep(-0.06, 0.02, av).mul(smoothstep(-0.06, 0.02, ln.sub(av))); const berm = mid.mul(smoothstep(hw.mul(0.8), hw.mul(1.12), x).mul(exp(x.sub(hw.mul(1.05)).max(0).div(hw.mul(0.42).add(0.05)).negate().mul(1.6))).mul(prm.y).mul(side).mul(float(1).add(rag.mul(4))));
         return vec4(dep, saturate(berm), in_.mul(prm.z), 1);
       })();
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const s = new THREE.Scene(); s.add(mesh); return { g, a, b, max: cap, s, mesh };
     };
     this.near = mk(6000, true); this.far = mk(4000, false); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
-    this.live = new Float32Array(20000 * SEG); this.liveN = 0;  // this run, not yet settled into the mountain
+    this.live = new Float32Array(20000 * SEG); this.liveN = 0; this.show = Infinity;  // this run, not yet settled into the mountain
     this.extra = null; // drawn-line overlay etc.
   }
   // ---- shader side ------------------------------------------------------------
@@ -67,7 +67,7 @@ export class Tracks {
   update(r, cx, cz) {
     const px = WIN / NEAR, ox = Math.floor((cx - WIN / 2) / px) * px, oz = Math.floor((cz - WIN / 2) / px) * px; this.org.value.set(ox, oz);
     let n = 0; const L = this.near, i0 = Math.max(0, Math.floor((ox - 2 - MAP.ox) / TILE)), i1 = Math.min(TX - 1, Math.floor((ox + WIN + 2 - MAP.ox) / TILE)), j0 = Math.max(0, Math.floor((oz - 2) / TILE)), j1 = Math.min(TZ - 1, Math.floor((oz + WIN + 2) / TILE)), inb = (a, o) => a[o] > ox - 3 && a[o] < ox + WIN + 3 && a[o + 1] > oz - 3 && a[o + 1] < oz + WIN + 3;
-    for (let i = this.liveN - 1; i >= 0 && n < L.max; i--) if (inb(this.live, i * SEG)) this.put(L, n++, this.live, i * SEG);
+    for (let i = Math.min(this.show, this.liveN) - 1; i >= 0 && n < L.max; i--) if (inb(this.live, i * SEG)) this.put(L, n++, this.live, i * SEG);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const s of this.tiles[j * TX + i]) if (n < L.max && inb(this.buf, s * SEG)) this.put(L, n++, this.buf, s * SEG);
     this.draw(r, L, n, this.rtN, true); this.nearCount = n;
     const F = this.far;

@@ -36,6 +36,8 @@ export const TUNE = {
     fullHold: 34 * deg, // edge angle where grip is fully developed
     loadPow: 0.72,      // grip vs how hard the board is pressed
     washout: 1.5,       // rad/s the tail swings round once grip is gone
+    assistHold: 0.90,   // default assist: share of available grip a big lean may ask for
+    assistOver: 1.14,   // ...and at the very end of thumb travel, enough to break loose
     warn: 0.80,         // demand/capacity where you begin to feel it go
     breakRate: 5.0,     // how fast grip fades past the limit
     recover: 3.8,       // how fast it comes back
@@ -131,5 +133,18 @@ export const TUNE = {
 
   crash: { mu: 0.42, minTime: 1.1, maxTime: 3.4 },
   bodyRadius: 0.34,
+  scoot: 3.2,           // m/s^2 of help when nearly stopped with the thumb down
+
+  // ---- wind-loaded slopes -------------------------------------------------
+  slab: {
+    every: 0.30,        // share of runs on which a loaded slope can really go
+    build: 0.085,       // tension per second just crossing loaded snow
+    turn: 0.030,        // tension per m/s^2 of turning force, per second
+    hit: 0.045,         // tension per m/s of landing impact
+    warn: 0.42,         // the first whumpf
+    grace: 1.5,         // seconds between the break and the slab moving
+    vmax: 21.5,         // m/s, a straight-lined board is quicker
+    life: 17,           // seconds before it runs out of energy
+  },
 };
 export const SNOWS = ['powder', 'groomed', 'crust', 'ice', 'slush', 'tracked'];
