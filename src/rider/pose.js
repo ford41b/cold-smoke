@@ -27,7 +27,7 @@ export class Pose {
   update(s, dt, look = 0) {
     dt = min(dt, 0.05); this.t += dt; const S = this.sp, P = this.pt, g = this.goofy ? -1 : 1, q = new Quaternion(s.qx, s.qy, s.qz, s.qw), qi = q.clone().invert();
     const sw = s.switched ? -1 : 1, mir = g * sw; // which way the chest faces: +1 toward the rider's right
-    this.root.compose(V([s.fx, s.fy + 0.004, s.fz]), q, V([1, 1, 1]));
+    this.dropS = mix(this.dropS || 0, s.mode === 0 ? this.drop || 0 : 0, 1 - exp(-dt * 16)); this.root.compose(V([s.fx, s.fy + 0.004 - this.dropS, s.fz]), q, V([1, 1, 1]));
     if (s.mode === 2) { this.ragdoll(s, dt, mir); return; } this.rag = null;
     // world acceleration drives the loose parts
     const v = V([s.vx, s.vy, s.vz]), a = v.clone().sub(this.pv).multiplyScalar(dt > 0 ? 1 / dt : 0); this.pv.copy(v); if (a.length() > 90) a.setLength(90); this.acc.lerp(a, 1 - exp(-dt * 12)); const al = this.acc.clone().applyQuaternion(qi);

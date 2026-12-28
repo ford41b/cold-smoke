@@ -7,6 +7,7 @@ import { TerrainView, farMesh, loadTerrainTextures, pixelAngle } from './terrain
 import { skyMesh } from './sky.js';
 import { Tracks } from './tracks.js';
 import { Shadows } from './shadows.js';
+import { Structures, loadStructureTextures } from './structures.js';
 import { Trees, Rocks, loadPropTextures, treeSnow } from './props.js';
 
 export const QUALITY = [
@@ -14,7 +15,7 @@ export const QUALITY = [
   { name: 'Medium', dpr: 1.35, K: 1.45, minTile: 2, samples: 4, bloom: false, treeRange: 32, nearTrees: 90,  rocks: 170, rockRange: 200, treeShadow: 1024, riderShadow: 512, spray: 0.75 },
   { name: 'High',   dpr: 1.8,  K: 1.75, minTile: 2, samples: 4, bloom: true,  treeRange: 42, nearTrees: 130, rocks: 260, rockRange: 260, treeShadow: 1024, riderShadow: 512, spray: 1 },
 ];
-export const grade = { exposure: uniform(1), vignette: uniform(0.30), flash: uniform(0), warm: uniform(0), fade: uniform(1), sat: uniform(1), grain: uniform(0.022), speed: uniform(0), mono: uniform(0), bars: uniform(0) };
+export const grade = { exposure: uniform(1), vignette: uniform(0.30), flash: uniform(0), warm: uniform(0), fade: uniform(1), sat: uniform(1), grain: uniform(0.013), speed: uniform(0), mono: uniform(0), bars: uniform(0) };
 
 export class World {
   constructor(canvas, { forceWebGL = false, quality = 2 } = {}) {
@@ -25,10 +26,11 @@ export class World {
   async init(mtn, base, progress = () => {}) {
     await this.renderer.init(); this.backend = this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
     this.renderer.toneMapping = THREE.NoToneMapping; this.mtn = mtn; progress(0.1);
-    await Promise.all([loadTerrainTextures(base), loadPropTextures(base)]); progress(0.5);
+    await Promise.all([loadTerrainTextures(base), loadPropTextures(base), loadStructureTextures(base)]); progress(0.5);
     this.tracks = new Tracks(); this.shadows = new Shadows(this.q); this.terrain = new TerrainView(mtn, this.tracks, this.shadows); this.terrain.K = this.q.K; this.terrain.kU.value = this.q.K; this.terrain.minSize = this.q.minTile; progress(0.7);
     this.trees = new Trees(mtn, this.terrain, this.shadows, this.q); this.rocks = new Rocks(mtn, this.terrain, this.shadows, this.q);
-    this.scene.add(this.terrain.mesh, farMesh(mtn), skyMesh(), this.trees.group, this.rocks.group);
+    this.structures = new Structures(mtn, this.terrain, this.shadows);
+    this.scene.add(this.terrain.mesh, farMesh(mtn), skyMesh(), this.trees.group, this.rocks.group, this.structures.group);
     this.trees.capture(this.renderer); progress(0.85); this.post();
   }
   post() {
@@ -38,11 +40,12 @@ export class World {
       const v = max(x, 0).mul(0.74), a = v.mul(v.mul(2.51).add(0.03)), b = v.mul(v.mul(2.43).add(0.59)).add(0.14); return saturate(a.div(b));
     });
     const out = Fn(() => {
-      const uv = screenUV, q = uv.sub(0.5), r = length(q.mul(vec2(0.9, 1))), x = col.mul(env.exposure).mul(G.exposure).toVar();
+      const uv = screenUV, q = uv.sub(0.5), r = length(q.mul(vec2(0.9, 1))), x = col.mul(env.exposure).mul(env.wb).mul(G.exposure).toVar();
       x.mulAssign(float(1).sub(smoothstep(0.32, 0.95, r).mul(G.vignette)));
       x.mulAssign(mix(vec3(1), vec3(1.065, 1.0, 0.915), G.warm));
       const l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x.assign(mix(vec3(l), x, G.sat.mul(1.10)));
       const pk = max(x.r, max(x.g, x.b)), y = film(x).toVar(); y.assign(mix(y, vec3(dot(y, vec3(0.33))), smoothstep(2.5, 9, pk).mul(0.6)));  // let highlights go white, not coloured
+      y.assign(mix(y, y.mul(y).mul(float(3).sub(y.mul(2))), 0.30)); // a little print contrast
       y.addAssign(hash21(screenCoordinate.xy.add(fract(env.time.mul(7.1)).mul(911))).sub(0.5).mul(G.grain));
       y.assign(mix(y, vec3(1), G.flash)); y.mulAssign(G.fade); const bar = smoothstep(G.bars, G.bars.add(0.002), uv.y).mul(smoothstep(G.bars, G.bars.add(0.002), float(1).sub(uv.y))); y.mulAssign(mix(1, bar, G.bars.greaterThan(0.001).select(1, 0)));
       return vec4(pow(saturate(y), vec3(1 / 2.2)), 1);

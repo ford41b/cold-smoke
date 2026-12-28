@@ -6,18 +6,18 @@ import { env, ambient, air, cloudTex, hg, hash21, lamp } from './env.js';
 const rnd = Math.random;
 export class Spray {
   constructor(shadows, view, amount = 1) {
-    this.max = Math.round(3400 * amount); this.amt = amount; const n = this.max; this.P = new Float32Array(n * 14); this.n = 0; this.view = view; this.hang = 1; this.floor = null;
+    this.max = Math.round(5200 * amount); this.amt = amount; const n = this.max; this.P = new Float32Array(n * 14); this.n = 0; this.view = view; this.hang = 1; this.floor = null;
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); g.setIndex([0, 1, 2, 2, 1, 3]);
     const mk = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }; this.a = mk('pa'); this.b = mk('pb'); g.instanceCount = 0; this.g = g;
     this.right = uniform(new THREE.Vector3(1, 0, 0)); this.up = uniform(new THREE.Vector3(0, 1, 0)); this.fwd = uniform(new THREE.Vector3(0, 0, 1)); this.sunV = uniform(1);
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), pa = attribute('pa', 'vec4'), pb = attribute('pb', 'vec4'); // pa: xyz size | pb: vel on screen xy (streak), alpha, seed (>=1: billow)
-    const isP = step(1, pb.w), sv = pb.xy, sl = length(sv), dir = select(sl.greaterThan(0.001), sv.div(max(sl, 0.001)), vec2(1, 0)), q = positionGeometry.xy, st = mix(sl.mul(0.55).add(1).min(9), float(1), isP), e = vec2(dir.x.mul(q.x).mul(st).sub(dir.y.mul(q.y)), dir.y.mul(q.x).mul(st).add(dir.x.mul(q.y))).mul(pa.w), pos = pa.xyz.add(this.right.mul(e.x)).add(this.up.mul(e.y)); m.positionNode = pos;
+    const isP = step(1, pb.w), sv = pb.xy, sl = length(sv), dir = select(sl.greaterThan(0.001), sv.div(max(sl, 0.001)), vec2(1, 0)), q = positionGeometry.xy, st = mix(sl.mul(0.60).add(1).min(10), sl.mul(0.10).add(1).min(1.9), isP), e = vec2(dir.x.mul(q.x).mul(st).sub(dir.y.mul(q.y)), dir.y.mul(q.x).mul(st).add(dir.x.mul(q.y))).mul(pa.w), pos = pa.xyz.add(this.right.mul(e.x)).add(this.up.mul(e.y)); m.positionNode = pos;
     const vq = varying(q), vb = varying(pb), vc = varying(pa), wp = varying(pos);
     m.colorNode = Fn(() => {
-      const r = length(vq), sd = fract(vb.w), puff = step(1, vb.w), n1 = texture(cloudTex, vq.mul(0.085).add(vec2(sd, sd.mul(7.3)))).b, n2 = texture(cloudTex, vq.mul(0.19).add(vec2(sd.mul(3.1), sd))).r;
-      const body = smoothstep(1.0, 0.05, r.add(n1.sub(0.5).mul(1.5)).add(n2.sub(0.5).mul(0.5))), gr = smoothstep(1, 0.35, r), al = mix(gr, body.mul(body), puff).mul(vb.z);
+      const r = length(vq), sd = fract(vb.w), puff = step(1, vb.w), n1 = texture(cloudTex, vq.mul(0.085).add(vec2(sd, sd.mul(7.3)))).b, n2 = texture(cloudTex, vq.mul(0.19).add(vec2(sd.mul(3.1), sd))).r, l2 = vec2(dot(env.sunDir, this.right), dot(env.sunDir, this.up)), n3 = texture(cloudTex, vq.add(l2.mul(0.42)).mul(0.085).add(vec2(sd, sd.mul(7.3)))).b;
+      const body = smoothstep(1.0, 0.05, r.add(n1.sub(0.5).mul(1.5)).add(n2.sub(0.5).mul(0.5))), gr = smoothstep(1, 0.35, r), al = mix(gr, body.mul(body), puff).mul(vb.z).mul(smoothstep(0.7, 3.4, length(wp.sub(cameraPosition))));
       const V = normalize(wp.sub(cameraPosition)), mu = dot(V, env.sunDir), z = float(1).sub(r.mul(r)).max(0).sqrt(), N = normalize(this.right.mul(vq.x).add(this.up.mul(vq.y)).sub(this.fwd.mul(z.add(0.25))));
-      const dif = saturate(dot(N, env.sunDir).mul(0.5).add(0.5)), ph = hg(mu, float(0.62)).mul(3.4).add(dif.mul(0.62)).add(0.16), thick = mix(float(1), mix(1.25, 0.82, body), puff); // thin edges light up when the sun is behind
+      const dif = saturate(dot(N, env.sunDir).mul(0.5).add(0.5)), ph = hg(mu, float(0.62)).mul(3.4).add(dif.mul(0.62)).add(0.16), thick = mix(float(1.1), mix(1.30, 0.74, body).mul(saturate(n1.sub(n3).mul(3.2).add(0.86)).mul(0.62).add(0.48)), puff); // thin edges light up when the sun is behind
       const c = env.sunCol.mul(this.sunV).mul(ph).mul(thick).div(Math.PI).add(ambient(mix(vec3(0, 1, 0), N, 0.5)).mul(0.95)).mul(0.93);
       return vec4(air(c.add(lamp(wp, vec3(0, 1, 0)).mul(0.8)), wp), al);
     })();
@@ -40,17 +40,20 @@ export class Spray {
     // outside of the turn: away from the centre the board is arcing around
     const ox = -s.rx * sg, oy = -s.ry * sg, oz = -s.rz * sg, e = sg * 0.13, slide = sl > 0.25;
     const A = this.amt * dry * Math.min(1, v / 9) * (load * 0.85 + sl * 1.9 * Math.min(1, v / 8));
-    if (A > 0.01) for (let i = this.cnt(A * 520 * dt); i--;) { // the sheet
+    if (A > 0.01) for (let i = this.cnt(A * 1500 * dt); i--;) { // the sheet
       const u = -0.72 + rnd() * (slide ? 1.44 : 0.95), out = (1.0 + rnd() * 2.6) * (0.5 + load * 0.7) + sl * v * (0.25 + rnd() * 0.35), upv = (0.7 + rnd() * 2.0) * (0.45 + load * 0.55 + sl * 0.7) + sl * v * 0.10, c = 0.42 + rnd() * 0.4;
-      this.add(s.fx + s.tx * u + s.rx * e, s.fy + s.ty * u + .03, s.fz + s.tz * u + s.rz * e, s.vx * c + ox * out + (rnd() - .5) * .8, s.vy * c + oy * out + upv, s.vz * c + oz * out + (rnd() - .5) * .8, .007 + rnd() * rnd() * .022 + wet * .006, 0, .45 + rnd() * .75, .9, .7, -9.8, 0); }
+      this.add(s.fx + s.tx * u + s.rx * e, s.fy + s.ty * u + .03, s.fz + s.tz * u + s.rz * e, s.vx * c + ox * out + (rnd() - .5) * .8, s.vy * c + oy * out + upv, s.vz * c + oz * out + (rnd() - .5) * .8, .006 + rnd() * rnd() * .017 + wet * .008, 0, .40 + rnd() * .70, .95, .7, -9.8, 0); }
+    if (A > 0.02) for (let i = this.cnt(A * 260 * dt); i--;) { // clods and curtains that give the sheet its body
+      const u = -0.72 + rnd() * (slide ? 1.44 : 1.0), out = (1.3 + rnd() * 2.7) * (0.45 + load * 0.75) + sl * v * (0.2 + rnd() * 0.35), upv = (0.9 + rnd() * 2.1) * (0.45 + load * 0.6 + sl * 0.7) + sl * v * 0.09, c = 0.40 + rnd() * 0.38;
+      this.add(s.fx + s.tx * u + s.rx * e, s.fy + s.ty * u + .03, s.fz + s.tz * u + s.rz * e, s.vx * c + ox * out, s.vy * c + oy * out + upv, s.vz * c + oz * out, .035 + rnd() * .05, .55 + rnd() * .55, .32 + rnd() * .42, .70, 1.1, -6.5, 1); }
     const B = this.amt * (dry - wet * .3) * Math.min(1, v / 8) * (load * 0.7 + sl * 1.5);
-    if (B > 0.01) for (let i = this.cnt(B * 135 * dt); i--;) { // the billow behind the sheet
+    if (B > 0.01) for (let i = this.cnt(B * 330 * dt); i--;) { // the billow behind the sheet
       const u = -0.8 + rnd() * (slide ? 1.5 : 0.8), out = (0.6 + rnd() * 1.8) * (0.4 + load * 0.7) + sl * v * (0.15 + rnd() * 0.3), c = 0.30 + rnd() * 0.45;
-      this.add(s.fx + s.tx * u + s.rx * e, s.fy + s.ty * u + .06, s.fz + s.tz * u + s.rz * e, s.vx * c + ox * out, s.vy * c + oy * out + .5 + rnd() * 1.7 * (.5 + load * .5 + sl * .6), s.vz * c + oz * out, .05 + rnd() * .10, .55 + rnd() * .65 + sl * .4, (.7 + rnd() * 1.3) * this.hang, .20 + .22 * Math.min(1, load + sl), 2.9, -.55, 1); }
+      this.add(s.fx + s.tx * u + s.rx * e, s.fy + s.ty * u + .06, s.fz + s.tz * u + s.rz * e, s.vx * c + ox * out, s.vy * c + oy * out + .5 + rnd() * 1.7 * (.5 + load * .5 + sl * .6), s.vz * c + oz * out, .07 + rnd() * .13, .75 + rnd() * .85 + sl * .5, (.7 + rnd() * 1.4) * this.hang, .34 + .30 * Math.min(1, load + sl), 2.9, -.55, 1); }
     // deep snow: a bow wave that folds up over the board and hits you in the chest
     const deep = sn.powder * sn.depth * Math.min(1, Math.max(0, v - 4) / 9);
-    if (deep > 0.1) { for (let i = this.cnt(deep * this.amt * 70 * dt); i--;) { const sd = rnd() < .5 ? -1 : 1, u = .15 + rnd() * .7; this.add(s.fx + s.tx * u + s.rx * sd * .13, s.fy + s.ty * u + .08 + rnd() * .1, s.fz + s.tz * u + s.rz * sd * .13, s.vx * (.55 + rnd() * .3) + s.rx * sd * (.4 + rnd() * 1.2), s.vy * .6 + 1.0 + rnd() * 2.2 * deep, s.vz * (.55 + rnd() * .3) + s.rz * sd * (.4 + rnd() * 1.2), .06 + rnd() * .09, .6 + rnd() * .5, (.45 + rnd() * .8) * this.hang, .22 * deep + .05, 2.2, -1.6, 1); }
-      for (let i = this.cnt(deep * this.amt * 34 * dt); i--;) this.add(s.fx - s.tx * .8 + (rnd() - .5) * .4, s.fy + .12, s.fz - s.tz * .8 + (rnd() - .5) * .4, s.vx * .2, .35 + rnd() * .7, s.vz * .2, .12 + rnd() * .1, .75 + rnd() * .5, (1.2 + rnd() * 1.6) * this.hang, .16, 3, -.18, 1); }
+    if (deep > 0.1) { for (let i = this.cnt(deep * this.amt * 120 * dt); i--;) { const sd = rnd() < .5 ? -1 : 1, u = .15 + rnd() * .7; this.add(s.fx + s.tx * u + s.rx * sd * .13, s.fy + s.ty * u + .08 + rnd() * .1, s.fz + s.tz * u + s.rz * sd * .13, s.vx * (.55 + rnd() * .3) + s.rx * sd * (.4 + rnd() * 1.2), s.vy * .6 + 1.0 + rnd() * 2.2 * deep, s.vz * (.55 + rnd() * .3) + s.rz * sd * (.4 + rnd() * 1.2), .06 + rnd() * .09, .6 + rnd() * .5, (.45 + rnd() * .8) * this.hang, .34 * deep + .08, 2.2, -1.6, 1); }
+      for (let i = this.cnt(deep * this.amt * 60 * dt); i--;) this.add(s.fx - s.tx * .8 + (rnd() - .5) * .4, s.fy + .12, s.fz - s.tz * .8 + (rnd() - .5) * .4, s.vx * .2, .35 + rnd() * .7, s.vz * .2, .14 + rnd() * .12, .85 + rnd() * .6, (1.2 + rnd() * 1.8) * this.hang, .24, 3, -.18, 1); }
   }
   cnt(x) { const f = Math.floor(x); return f + (rnd() < x - f ? 1 : 0); }
   burst(x, y, z, vx, vy, vz, k, dry = 1) { const n = Math.min(150, k * 70 * dry) * this.amt; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, r = 1 + rnd() * 3.4 * k, p = rnd() < .5; this.add(x + Math.cos(a) * .3, y + .06, z + Math.sin(a) * .3, vx * (.25 + rnd() * .45) + Math.cos(a) * r, Math.max(0, vy) * .2 + .6 + rnd() * 2.6 * k, vz * (.25 + rnd() * .45) + Math.sin(a) * r, p ? .08 + rnd() * .12 : .008 + rnd() * .02, p ? .9 : 0, p ? (.8 + rnd() * 1.3) * this.hang : .5 + rnd() * .6, p ? .30 : .9, p ? 3 : .7, p ? -.7 : -9.8, p); } }

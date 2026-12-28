@@ -8,7 +8,7 @@ export const env = {
   sunDir: U(new THREE.Vector3(0.5, 0.2, 0.8).normalize()), sunCol: U(new THREE.Vector3(1, 1, 1)),
   a0: U(new THREE.Vector3()), ax: U(new THREE.Vector3()), ay: U(new THREE.Vector3()), az: U(new THREE.Vector3()), bounce: U(new THREE.Vector3()),
   time: U(0), wind: U(new THREE.Vector2(0.8, 0.6)), windK: U(0.3), haze: U(1.0), mist: U(0), mistCol: U(new THREE.Vector3()), cloudCov: U(0.35), cloudAmt: U(1), cloudOff: U(new THREE.Vector2()), glow: U(1), flow: U(0), storm: U(0),
-  aurora: U(0), night: U(0), lampPos: U(new THREE.Vector3()), lampDir: U(new THREE.Vector3(0, 0, 1)), lampI: U(0), exposure: U(1), sparkle: U(1),
+  aurora: U(0), night: U(0), lampPos: U(new THREE.Vector3()), lampDir: U(new THREE.Vector3(0, 0, 1)), lampI: U(0), exposure: U(1), sparkle: U(1), wb: U(new THREE.Vector3(1, 1, 1)),
 };
 const skyData = new Float32Array(SKY_W * SKY_H * 4);
 export const skyTex = new THREE.DataTexture(new Uint16Array(SKY_W * SKY_H * 4), SKY_W, SKY_H, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -49,8 +49,9 @@ export function setLighting(p) {
   env.haze.value = p.haze; env.mist.value = st; env.mistCol.value.set(G[0] * nk[0], G[1] * nk[1], G[2] * nk[2]).multiplyScalar(1.02);
   env.cloudCov.value = p.cov; env.night.value = n; env.aurora.value = n; env.lampI.value = n ? 1 : 0; env.sparkle.value = p.spark; env.storm.value = st;
   // expose for sunlit snow on a slope that falls toward +z
-  const nd = Math.pow(Math.max(0, (s[1] * 0.93 + s[2] * 0.37 + 0.16) / 1.16), 1.15), W = [0.3, 0.59, 0.11]; let lum = 0; for (let k = 0; k < 3; k++) lum += W[k] * nk[k] * (sky.sun[k] * 1.3 * sk * nd / Math.PI * (n ? 0.9 : 1) + (A[0][k] + A[2][k] * 0.6)) * 0.9;
-  env.exposure.value = (n ? 0.40 : 0.60) * p.exp / lum;
+  const nd = Math.pow(Math.max(0, (s[1] * 0.93 + s[2] * 0.37 + 0.16) / 1.16), 1.15), W = [0.3, 0.59, 0.11]; let lum = 0; const cs = []; for (let k = 0; k < 3; k++) { cs[k] = nk[k] * (sky.sun[k] * 1.3 * sk * nd / Math.PI * (n ? 0.9 : 1) + (A[0][k] + A[2][k] * 0.6)) * 0.9; lum += W[k] * cs[k]; }
+  env.wb.value.set(...cs.map((c) => Math.pow(lum / c, n ? 0.35 : p.wb ?? 0.62))); // a camera half-corrects for the colour of the light
+  env.exposure.value = (n ? 0.40 : 0.54) * p.exp / lum;
 }
 
 // ---- TSL ---------------------------------------------------------------------------

@@ -38,7 +38,7 @@ export class Game {
     const a = this.trail0, dx = r.fx - a[0], dz = r.fz - a[1], d2 = dx * dx + dz * dz, s = r.snow; if (r.mode === 1 || r.mode === 3 || d2 > 16) { a[0] = r.fx; a[1] = r.fz; return; }
     const L = 0.20 + r.speed * 0.011; if (d2 < L * L) return; const dp = s.powder * (0.30 + 0.45 * s.depth) + s.groomed * 0.17 + s.crust * 0.30 + s.ice * 0.05 + s.slush * 0.38 + s.tracked * 0.26, e = Math.abs(r.edge);
     if (r.mode === 2) { if (r.py - r.fy < 0.55) this.seg(a[0], a[1], r.fx, r.fz, 0.34 + 0.12 * Math.sin(r.tick * 0.2), dp * 1.1, 1, 0); }
-    else { const sl = Math.max(r.slip, r.sliding * 0.9), w = (0.135 - 0.055 * Math.min(1, e / 1.05)) * (1 + 0.5 * s.powder) + 0.55 * sl; this.seg(a[0], a[1], r.fx, r.fz, w, Math.min(1.1, dp * (0.62 + 0.55 * e) * (1 - 0.35 * sl)), Math.min(1, 0.10 + sl + 0.25 * s.powder), -r.edge); }
+    else { const sl = Math.max(r.slip, r.sliding * 0.9), w = (0.135 - 0.055 * Math.min(1, e / 1.05)) * (1 + 0.25 * s.powder) + 0.40 * sl * sl + 0.10 * sl; this.seg(a[0], a[1], r.fx, r.fz, w, this.dep = Math.min(1.1, dp * (0.62 + 0.55 * e) * (1 - 0.35 * sl)), Math.min(1, 0.10 + sl + 0.25 * s.powder), -r.edge); }
     a[0] = r.fx; a[1] = r.fz;
   }
   // ---- input side ----------------------------------------------------------------------
@@ -114,7 +114,7 @@ export class Game {
   }
   show(dt, sim, m) {
     const v = m === 'replay' ? this.replay.v : this.v, W = this.W, live = m === 'ride' || m === 'finish' || m === 'replay', S = this.S, port = W.w < W.h; if (m === 'replay') sim = this.replay.sim;
-    this.rv.mesh.visible = m !== 'draw'; if (m !== 'pause') this.rv.update(v, m === 'scrub' ? dt * .001 + 1 / 60 : live ? Math.max(sim, 1e-4) : dt, this.look); if (m === 'scrub' && v.mode !== 2) this.rv.pose.rag = null;
+    this.rv.mesh.visible = m !== 'draw'; this.rv.pose.drop = Math.max(0, (this.dep || 0) * .22 - (v.sink || 0)); if (m !== 'pause') this.rv.update(v, m === 'scrub' ? dt * .001 + 1 / 60 : live ? Math.max(sim, 1e-4) : dt, this.look); if (m === 'scrub' && v.mode !== 2) this.rv.pose.rag = null;
     const sh = W.terrain.shadeAt(v.px, v.pz); this.sun += (sh - this.sun) * ex(9, dt); this.rv.sunVis.value = this.sun; this.spray.sunV.value = this.sun * .92 + .08; const fl = live ? v.flow : 0; this.spray.hang = 1 + fl * .9;
     if (live && m !== 'finish' || m === 'finish') { this.spray.emit(v, sim); const bury = v.mode === 2 ? .5 : v.mode === 0 ? v.snow.powder * v.snow.depth * Math.min(1, v.speed / 14) * .06 : -.02; this.rv.snow.value = cl(this.rv.snow.value + bury * sim + env.storm.value * .02 * sim, .05, .55); }
     if (m === 'ride') this.rideCam(dt, v, port); else if (m === 'menu') this.placeMenuCam(ex(1.2, dt)); else if (m === 'finish') this.orbitCam(dt); else if (m === 'hold' || m === 'scrub') { if (m === 'scrub') { this.cam.first = true; this.cam.dist = 4.2; } this.cam.update(v, dt, port, this.rv.pose); }

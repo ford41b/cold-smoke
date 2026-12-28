@@ -32,7 +32,7 @@ export class RiderView {
       const nl = dot(N, L), dif = saturate(nl.add(cl.mul(0.12)).div(cl.mul(0.12).add(1))), H = normalize(L.add(V)), nh = saturate(dot(N, H)), nv = saturate(dot(N, V)), fr = pow(nv.oneMinus(), 5);
       const alb = tint.mul(t2.b.sub(0.5).mul(0.28).mul(cl).add(1)).toVar(), o = ao.mul(ao).mul(0.35).add(ao.mul(0.65));
       // snow on shoulders, hood, laps, helmet, boots and the topsheet
-      const sn = smoothstep(0.74, 0.98, n0.y.mul(0.62).add(t1.b.mul(0.50)).add(this.snow.mul(0.55)).add(t2.b.sub(0.5).mul(0.16)).add(step(14.5, prm.w).mul(0)).sub(prm.y)).mul(smoothstep(0.02, 0.25, this.snow)); alb.assign(mix(alb, vec3(0.88, 0.9, 0.93), sn));
+      const sn = smoothstep(0.80, 1.02, n0.y.mul(0.62).add(t1.b.mul(0.50)).add(this.snow.mul(0.55)).add(t2.b.sub(0.5).mul(0.16)).add(step(14.5, prm.w).mul(0)).sub(prm.y)).mul(smoothstep(0.02, 0.25, this.snow)); alb.assign(mix(alb, vec3(0.88, 0.9, 0.93), sn));
       const light = env.sunCol.mul(dif).mul(vis).div(Math.PI).add(ambient(N).mul(o)), c = alb.mul(light).toVar();
       const gl = prm.x, ex = exp(gl.mul(8).add(1.5)), sp = pow(nh, ex).mul(ex.mul(0.02).add(0.05)).mul(gl); c.addAssign(env.sunCol.mul(vis).mul(sp.add(pow(saturate(dot(V.negate(), L)), 6).mul(pow(nv.oneMinus(), 2.5)).mul(0.20).mul(cl))).mul(sn.oneMinus()));
       const R = reflect(V.negate(), N), rs = mix(env.bounce, skyAt(normalize(vec3(R.x, max(R.y, 0.02), R.z))), smoothstep(-0.12, 0.10, R.y)); c.addAssign(rs.mul(fr.mul(0.75).add(0.035)).mul(gl).mul(o)); // clear coat
